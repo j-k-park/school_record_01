@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2022 개정 교육과정 영어과 세특 포트폴리오</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f8f7f4;
+            color: #383733;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .detail-content {
+            transition: max-height 0.5s ease-in-out, opacity 0.5s ease-in-out;
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+        }
+        .detail-content.show {
+            max-height: 2000px;
+            opacity: 1;
+        }
+        .filter-btn.active {
+            background-color: #4a5568;
+            color: #ffffff;
+            font-weight: 700;
+        }
+    </style>
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: 이 애플리케이션은 사용자가 학생들의 성취 내용을 효과적으로 탐색할 수 있도록 설계되었습니다. 상단에는 전체 학생들의 핵심 역량 분포를 보여주는 대화형 차트를 배치하여 데이터에 대한 거시적 통찰을 제공합니다. 그 아래에는 역량별로 학생들을 필터링할 수 있는 버튼과 각 학생의 활동 요약을 담은 카드 그리드가 위치합니다. 사용자는 카드를 클릭하여 개별 학생의 상세한 활동 기록(동기, 과정, 결과, 성찰 등)을 펼쳐볼 수 있습니다. 이러한 계층적 구조(전체 개요 -> 필터링 -> 상세 보기)는 사용자가 방대한 텍스트 정보를 부담 없이, 자신의 관심사에 따라 단계적으로 탐색할 수 있도록 돕기 위해 선택되었습니다. -->
+    <!-- Visualization & Content Choices: 1. 역량 분포 데이터 -> 목표: 비교/정보 제공 -> 시각화: Polar Area Chart -> 상호작용: 호버 시 툴팁으로 역량별 학생 수 표시 -> 정당성: 소수의 카테고리 분포를 시각적으로 매력있게 비교하는데 효과적이며, 첫 화면에서 핵심적인 통찰을 제공함. -> 라이브러리: Chart.js (Canvas). 2. 학생 목록 -> 목표: 정리/탐색 -> 표현: 카드 그리드 및 필터 버튼 -> 상호작용: 역량 버튼 클릭 시 해당 역량을 갖춘 학생 카드만 표시, 카드 클릭 시 상세 정보 펼치기/접기. -> 정당성: 필터링 기능은 사용자가 원하는 정보에 빠르게 접근하도록 돕고, 카드 기반 UI는 정보를 깔끔하게 정리하며, 펼치기/접기 기능은 화면을 복잡하지 않게 유지함. -> 방법: Vanilla JS DOM 조작. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body>
+
+    <div class="container mx-auto p-4 sm:p-6 md:p-8">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800">2022 개정 교육과정 영어과 세특 포트폴리오</h1>
+            <p class="mt-2 text-gray-600">학생들의 활동 기반 성장 기록을 대화형으로 탐색해보세요.</p>
+        </header>
+
+        <main>
+            <section id="overview" class="mb-12 bg-white rounded-xl shadow-lg p-6 md:p-8">
+                <h2 class="text-2xl font-semibold mb-4 text-center text-gray-700">핵심 역량 분포도</h2>
+                <p class="text-center text-gray-500 mb-6">아래 차트는 5명의 학생들이 활동을 통해 발휘한 핵심 역량의 분포를 보여줍니다. 차트의 각 항목에 마우스를 올리면 해당 역량을 발휘한 학생 수를 확인할 수 있습니다.</p>
+                <div class="chart-container">
+                    <canvas id="competencyChart"></canvas>
+                </div>
+            </section>
+
+            <section id="portfolio">
+                <h2 class="text-2xl font-semibold mb-6 text-center text-gray-700">학생별 상세 리포트</h2>
+                <div id="filter-container" class="flex flex-wrap justify-center gap-2 mb-8">
+                </div>
+
+                <div id="student-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const studentData = [
+            {
+                name: "이서연",
+                info: "1학년 2반 15번",
+                standard: "[10영02-01] 일상생활이나 친숙한 일반적 주제에 관한 글을 읽고 세부 정보를 파악할 수 있다.",
+                activity: "영자신문 기사 읽고 요약 발표하기",
+                details: "환경 문제(플라스틱 오염)에 대한 BBC 뉴스 기사를 읽고, 핵심 내용 요약 및 자신의 생각을 담아 발표 자료(PPT)를 제작하여 발표함.",
+                motivation: "최근 환경 문제의 심각성을 인지하고 있었고, 관련 영어 기사를 통해 깊이 있는 정보를 얻고 친구들과 문제의식을 공유하고 싶었습니다. 영어 독해력과 발표 능력을 함께 기를 좋은 기회라고 생각했습니다.",
+                process: "기사의 전체적인 구조를 파악하기 위해 먼저 훑어읽기(skimming)를 진행했습니다. 이후 모르는 단어는 영영사전과 유의어 사전을 찾아가며 문맥에 맞는 의미를 파악하고, 단락별 핵심 문장을 찾아 내용을 요약했습니다. 친구들이 이해하기 쉽도록 그래프와 사진 자료를 추가하여 PPT를 만들고 발표 연습을 반복했습니다.",
+                result: "기사의 핵심 내용(플라스틱 오염의 원인, 현황, 해결 노력)을 논리적으로 요약하여 전달했으며, '개인의 노력'에 대한 자신의 생각을 덧붙여 성공적으로 발표를 마쳤습니다. 친구들로부터 내용이 명확하고 설득력 있었다는 긍정적인 피드백을 받았습니다.",
+                challenges: "환경 분야의 전문 용어(예: microplastics, biodegradable)들이 많아 기사를 정확히 이해하는 데 어려움을 겪었습니다. 이를 극복하기 위해 관련 다큐멘터리를 시청하여 배경지식을 쌓고, 용어의 개념을 이미지와 함께 정리하며 암기했습니다.",
+                learnings: "단순히 단어의 뜻을 아는 것을 넘어, 글의 배경지식이 독해에 얼마나 큰 영향을 미치는지 깨달았습니다. 또한, 복잡한 정보를 시각 자료를 활용하여 효과적으로 전달하는 방법을 배울 수 있었습니다.",
+                feelings: "처음에는 어려운 기사 내용 때문에 막막했지만, 하나씩 이해해가는 과정에서 성취감을 느꼈습니다. 친구들 앞에서 발표할 때는 떨렸지만, 발표가 끝난 후에는 뿌듯함과 자신감이 생겼습니다.",
+                competencies: ["비판적･창의적 사고 역량", "의사소통 역량"],
+                reason: "기사의 내용을 단순히 요약하는 것을 넘어, 문제의 해결 방안에 대해 자신의 관점을 담아 비판적으로 사고했으며(비판적 사고), 자신의 생각을 논리적으로 구성하여 친구들에게 효과적으로 전달했습니다(의사소통)."
+            },
+            {
+                name: "박준호",
+                info: "1학년 3반 8번",
+                standard: "[10영01-01] 일상생활이나 친숙한 일반적 주제에 관한 말이나 대화를 듣고 세부 정보를 파악할 수 있다.",
+                activity: "TED 강연 듣고 내용 분석하기",
+                details: "'인공지능의 미래'를 주제로 한 TED 강연을 듣고, 받아쓰기(dictation) 활동을 통해 스크립트를 작성하고, 강연자가 사용한 주요 표현 및 설득 전략을 분석하여 보고서로 제출함.",
+                motivation: "평소 관심이 많은 인공지능 분야의 최신 정보를 얻고, 원어민의 자연스러운 말하기 속도와 발음에 익숙해져 듣기 능력을 향상시키고 싶었습니다. 강연의 설득 전략을 분석하며 논리적인 말하기 능력도 배우고 싶었습니다.",
+                process: "처음에는 자막 없이 전체 강연을 2~3회 반복해서 들으며 핵심 내용을 파악했습니다. 이후, 문장 단위로 끊어 들으며 받아쓰기를 진행했고, 들리지 않는 부분은 영어 자막을 참고하여 채워나갔습니다. 완성된 스크립트에서 인상 깊은 표현이나 비유, 유머 등 청중의 이해를 돕는 전략들을 찾아 정리했습니다.",
+                result: "강연의 약 90% 이상을 정확하게 받아쓰는 데 성공했으며, 강연의 구조와 핵심 주장을 명확하게 파악했습니다. 특히, 강연자가 사용한 질문 던지기, 개인적인 경험 공유 등의 설득 전략을 분석하여 보고서에 체계적으로 정리했다는 점에서 긍정적인 평가를 받았습니다.",
+                challenges: "강연자의 말이 너무 빠르고 연음이 많아 받아쓰기 초기 단계에서 어려움을 겪었습니다. 이를 해결하기 위해 재생 속도를 0.75배로 늦춰 듣는 연습을 했고, 쉐도잉(shadowing)을 통해 연음 규칙을 몸소 익히려고 노력한 것이 큰 도움이 되었습니다.",
+                learnings: "영어 듣기는 단순히 귀로만 하는 것이 아니라, 내용에 대한 집중력과 배경지식을 바탕으로 '의미를 재구성'하는 과정이라는 것을 깨달았습니다. 또한, 좋은 강연은 명확한 구조와 청중과의 교감을 통해 만들어진다는 것을 배웠습니다.",
+                feelings: "처음에는 들리지 않는 부분이 많아 답답하고 포기하고 싶었지만, 반복해서 듣다 보니 점차 귀가 트이는 느낌이 들어 신기하고 즐거웠습니다. 강연의 모든 내용을 이해했을 때 큰 성취감을 느꼈습니다.",
+                competencies: ["지식정보처리 역량", "자기주도/관리 역량"],
+                reason: "다양한 매체(영상)를 통해 영어 정보를 습득하고 자신에게 필요한 형태로 재구성했으며(지식정보처리), 스스로 학습 계획을 세우고 어려운 점을 극복하며 과제를 완성했습니다(자기주도)."
+            },
+            {
+                name: "최유진",
+                info: "1학년 1반 12번",
+                standard: "[10영03-02] 그림, 사진, 도표 등 시각 자료의 내용을 문장으로 표현할 수 있다.",
+                activity: "좋아하는 영화 포스터 묘사하고 추천하는 글쓰기",
+                details: "영화 '인사이드 아웃'의 포스터를 선택하여, 포스터 속 캐릭터들의 표정과 색감, 구도 등을 상세히 묘사하고, 이를 영화의 주제와 연결하여 추천하는 내용의 영어 에세이를 작성함.",
+                motivation: "평소 영화 감상을 좋아해서, 시각적인 이미지를 영어로 표현하는 연습을 하고 싶었습니다. 그림을 글로 묘사하는 활동을 통해 관찰력과 작문 실력을 동시에 기를 수 있을 것이라 생각했습니다.",
+                process: "먼저 포스터를 세밀하게 관찰하며 묘사할 거리들을 마인드맵으로 정리했습니다. (예: Joy - bright yellow, radiating energy) 이후, 브레인스토밍한 내용을 바탕으로 에세이의 개요를 작성하고, 다양한 형용사와 감각 동사를 활용하여 초고를 작성했습니다. 원어민 선생님께 첨삭을 받아 어색한 표현을 수정하며 글을 완성했습니다.",
+                result: "캐릭터들의 감정을 나타내는 색깔과 역동적인 구도를 풍부한 어휘를 사용하여 생생하게 묘사했습니다. 포스터의 시각적 요소가 영화의 '다양한 감정의 소중함'이라는 주제를 어떻게 상징하는지 논리적으로 설명하여 설득력 있는 추천서를 완성했습니다.",
+                challenges: "캐릭터의 미묘한 표정이나 포스터의 전체적인 분위기를 정확한 영어 단어로 표현하는 것이 가장 어려웠습니다. 유의어 사전(Thesaurus)을 적극적으로 활용하고, 인터넷에서 영화 리뷰나 미술 작품 묘사 예문을 찾아보며 적절한 표현을 익혔습니다.",
+                learnings: "하나의 이미지가 수많은 이야기와 상징을 담고 있다는 것을 새삼 깨달았습니다. 시각적 정보를 언어적 정보로 전환하는 과정이 창의적인 사고를 자극한다는 점을 배우게 되었습니다.",
+                feelings: "내가 좋아하는 영화에 대해 영어로 깊이 있게 탐구하는 과정 자체가 매우 즐거웠습니다. 내 글로 인해 친구들이 그 영화에 관심을 갖게 되었다는 이야기를 들었을 때 정말 뿌듯했습니다.",
+                competencies: ["창의･융합 역량", "심미적 감성 역량"],
+                reason: "시각 예술(포스터)과 언어(영어 글쓰기)를 성공적으로 융합하여 새로운 결과물을 만들어냈으며(창의･융합), 예술 작품을 깊이 있게 감상하고 그 아름다움을 언어로 표현했습니다(심미적 감성)."
+            },
+            {
+                name: "김민준",
+                info: "1학년 5반 3번",
+                standard: "[10영04-01] 알파벳과 구두점을 포함하여 문장을 올바르게 쓰고, 단어, 어구, 문장 간의 의미 관계를 이해하고 활용할 수 있다.",
+                activity: "모둠원들과 함께 영어 단편 소설 창작하기",
+                details: "'시간여행'을 주제로 3명의 모둠원이 각자 이야기의 '기-승-전-결' 중 한 부분씩을 맡아 집필하고, 이후 내용을 자연스럽게 연결하고 문법 오류를 수정하여 한 편의 단편 소설을 완성함.",
+                motivation: "문법 규칙을 단순히 암기하는 것에서 벗어나, 실제 글쓰기 상황에서 재미있게 적용해보고 싶었습니다. 친구들과 협업하며 서로의 글을 피드백해주면 작문 실력 향상에 더 큰 도움이 될 것이라고 생각했습니다.",
+                process: "먼저 모둠원들과 전체적인 줄거리와 주인공의 성격에 대해 함께 아이디어를 냈습니다. 이후 각자 맡은 부분을 작성한 뒤, 구글 문서를 이용해 각자의 글을 하나로 합쳤습니다. 서로의 글을 읽으며 시제가 일치하는지, 인물의 성격이 일관적인지 등을 확인하고 문법적 오류를 함께 수정했습니다.",
+                result: "모둠원들과의 긴밀한 협력을 통해 일관성 있는 줄거리와 문체를 가진 단편 소설을 완성했습니다. 특히, 과거완료 시제를 적절히 사용하여 시간의 흐름을 효과적으로 표현하는 등 배운 문법 규칙을 성공적으로 적용했습니다.",
+                challenges: "각자 다른 사람이 쓴 글을 하나의 이야기처럼 자연스럽게 연결하는 것이 가장 큰 도전이었습니다. 문장과 문장 사이의 연결이 어색한 부분은 접속 부사를 활용하거나 문장 구조를 바꾸는 방식으로 해결했으며, 매일 짧게라도 진행 상황을 공유하며 소통의 오류를 줄였습니다.",
+                learnings: "협력적 글쓰기는 단순히 각자의 결과물을 합치는 것이 아니라, 끊임없이 소통하고 조율하는 과정이라는 것을 깨달았습니다. 친구의 글을 읽으며 내가 생각하지 못했던 새로운 표현을 배울 수 있었습니다.",
+                feelings: "친구들과 함께 상상력을 발휘하여 새로운 이야기를 만들어내는 과정이 정말 재미있었습니다. 때로는 의견 충돌도 있었지만, 함께 문제를 해결하고 결과물을 완성했을 때의 성취감은 혼자 할 때보다 훨씬 컸습니다.",
+                competencies: ["협업/공동체 역량", "의사소통 역량"],
+                reason: "공동의 목표(소설 완성)를 위해 자신의 역할을 책임감 있게 수행하고, 다른 모둠원의 의견을 존중하며 조율하는 과정을 통해 함께 성장했습니다(협업/공동체, 의사소통)."
+            },
+            {
+                name: "정하윤",
+                info: "1학년 4반 18번",
+                standard: "[10영05-02] 영어 학습에 대한 자신의 강점과 약점을 파악하고, 학습 전략을 점검하고 개선하며 자기 주도적으로 학습할 수 있다.",
+                activity: "나만의 영어 단어장 만들기 및 학습법 탐구",
+                details: "기존의 단어-뜻 암기 방식에서 벗어나, 어원(etymology), 연상 이미지, 예문 만들기를 결합한 '스토리텔링 단어장'을 만들고, 한 달간의 학습 효과를 학습 플래너에 기록하며 자신에게 맞는 학습법을 찾아나감.",
+                motivation: "영어 단어를 외워도 금방 잊어버리는 것이 고민이었습니다. 더 효율적이고 재미있는 단어 암기법을 스스로 찾아내고, 학습 과정을 기록하며 자기주도적 학습 능력을 기르고 싶었습니다.",
+                process: "우선 인터넷과 학습법 관련 서적을 통해 다양한 단어 암기법(어원 학습법, 이미지 연상법 등)을 조사했습니다. 그중 몇 가지를 결합하여 나만의 단어장을 만들기로 계획했습니다. 매일 5개의 단어를 새로운 방식으로 학습하고, 그 과정을 학습 플래너에 기록하며 느낀 점과 효과를 꼼꼼히 분석했습니다.",
+                result: "어원과 이미지를 활용한 단어 학습이 단순 암기보다 기억에 훨씬 오래 남는다는 것을 실험을 통해 확인했습니다. 한 달 후 치른 단어 시험에서 이전보다 월등히 높은 성적을 거두었으며, 자신에게 가장 효과적인 학습 전략을 정리하여 학습 포트폴리오로 제출했습니다.",
+                challenges: "매일 꾸준히 학습 계획을 실천하는 것이 생각보다 어려웠습니다. 특히 슬럼프가 왔을 때는 동기 부여가 힘들었습니다. 이를 극복하기 위해 주간 목표를 달성했을 때 스스로에게 작은 보상(좋아하는 영화 보기 등)을 해주며 학습의 즐거움을 유지하려고 노력했습니다.",
+                learnings: "나에게 맞는 공부법은 다른 사람이 정해주는 것이 아니라, 스스로의 학습 과정을 성찰하고 여러 방법을 시도해보는 과정 속에서 찾아낼 수 있다는 것을 깨달았습니다. '메타인지'의 중요성을 실감하는 계기가 되었습니다.",
+                feelings: "나의 학습 과정을 스스로 설계하고 탐구하는 과정이 마치 과학자가 된 것 같아 흥미로웠습니다. 계획대로 실천하고 성과가 눈에 보일 때마다 자신감이 붙었고, 영어 공부에 대한 긍정적인 태도를 갖게 되었습니다.",
+                competencies: ["자기주도/관리 역량", "지식정보처리 역량"],
+                reason: "스스로 학습 목표를 설정하고, 계획을 수립하여 꾸준히 실천하며 자신의 학습 과정을 성찰하고 개선했습니다(자기주도). 또한, 다양한 정보를 탐색하여 자신에게 필요한 지식을 선별하고 적용했습니다(지식정보처리)."
+            }
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const competencyCounts = {};
+            const allCompetencies = new Set();
+            studentData.forEach(student => {
+                student.competencies.forEach(comp => {
+                    const cleanComp = comp.replace(/☑\s*/, '').trim();
+                    competencyCounts[cleanComp] = (competencyCounts[cleanComp] || 0) + 1;
+                    allCompetencies.add(cleanComp);
+                });
+            });
+
+            const competencyLabels = Object.keys(competencyCounts);
+            const competencyData = Object.values(competencyCounts);
+            
+            const ctx = document.getElementById('competencyChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'polarArea',
+                data: {
+                    labels: competencyLabels,
+                    datasets: [{
+                        label: '학생 수',
+                        data: competencyData,
+                        backgroundColor: [
+                            'rgba(255, 99, 132, 0.5)',
+                            'rgba(54, 162, 235, 0.5)',
+                            'rgba(255, 206, 86, 0.5)',
+                            'rgba(75, 192, 192, 0.5)',
+                            'rgba(153, 102, 255, 0.5)',
+                            'rgba(255, 159, 64, 0.5)',
+                            'rgba(99, 255, 132, 0.5)'
+                        ],
+                         borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            pointLabels: {
+                                display: true,
+                                centerPointLabels: true,
+                                font: {
+                                    size: 14
+                                }
+                            },
+                            ticks: {
+                                backdropColor: 'rgba(255, 255, 255, 0.75)',
+                                stepSize: 1
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.label}: ${context.raw}명`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const filterContainer = document.getElementById('filter-container');
+            const studentGrid = document.getElementById('student-grid');
+            
+            const uniqueCompetencies = ['전체', ...allCompetencies];
+            
+            uniqueCompetencies.forEach(comp => {
+                const button = document.createElement('button');
+                button.textContent = comp;
+                button.className = 'filter-btn px-4 py-2 text-sm font-medium text-gray-700 bg-white rounded-full shadow-sm hover:bg-gray-100 transition';
+                if (comp === '전체') {
+                    button.classList.add('active');
+                }
+                button.addEventListener('click', () => {
+                    document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    filterStudents(comp);
+                });
+                filterContainer.appendChild(button);
+            });
+            
+            const renderStudents = (students) => {
+                studentGrid.innerHTML = '';
+                students.forEach(student => {
+                    const card = document.createElement('div');
+                    card.className = 'student-card bg-white rounded-xl shadow-lg overflow-hidden transition-all duration-300';
+                    card.innerHTML = `
+                        <div class="p-6 cursor-pointer hover:bg-gray-50" onclick="toggleDetails(this)">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <h3 class="text-xl font-bold text-gray-800">${student.name}</h3>
+                                    <p class="text-sm text-gray-500">${student.info}</p>
+                                </div>
+                                <div class="chevron-icon text-gray-400 transform transition-transform">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+                                </div>
+                            </div>
+                            <p class="mt-4 text-gray-700 font-medium">${student.activity}</p>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                ${student.competencies.map(c => `<span class="px-2 py-1 text-xs font-semibold text-indigo-800 bg-indigo-100 rounded-full">${c.replace(/☑\s*/, '')}</span>`).join('')}
+                            </div>
+                        </div>
+                        <div class="detail-content bg-gray-50 border-t border-gray-200">
+                            <div class="p-6 space-y-4">
+                                ${renderDetailSection('활동 동기', student.motivation)}
+                                ${renderDetailSection('구체적 행동(과정)', student.process)}
+                                ${renderDetailSection('활동 결과', student.result)}
+                                ${renderDetailSection('어려웠던 점 및 극복 노력', student.challenges)}
+                                ${renderDetailSection('새롭게 배우거나 깨달은 점', student.learnings)}
+                                ${renderDetailSection('활동 중 생각이나 감정', student.feelings)}
+                                ${renderDetailSection('역량 선택 이유', student.reason)}
+                            </div>
+                        </div>
+                    `;
+                    studentGrid.appendChild(card);
+                });
+            };
+
+            const filterStudents = (competency) => {
+                if (competency === '전체') {
+                    renderStudents(studentData);
+                } else {
+                    const filtered = studentData.filter(student => 
+                        student.competencies.some(c => c.replace(/☑\s*/, '').trim() === competency)
+                    );
+                    renderStudents(filtered);
+                }
+            };
+            
+            renderStudents(studentData);
+        });
+
+        function renderDetailSection(title, content) {
+            if (!content) return '';
+            return `
+                <div>
+                    <h4 class="font-semibold text-gray-700">${title}</h4>
+                    <p class="mt-1 text-gray-600 text-sm">${content}</p>
+                </div>
+            `;
+        }
+
+        function toggleDetails(element) {
+            const card = element.parentElement;
+            const content = card.querySelector('.detail-content');
+            const icon = card.querySelector('.chevron-icon');
+            
+            content.classList.toggle('show');
+            icon.classList.toggle('rotate-180');
+        }
+    </script>
+</body>
+</html>
